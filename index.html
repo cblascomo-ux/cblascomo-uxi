@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Test Oposición — PWA Offline</title>
+
+  <!-- PWA meta -->
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="theme-color" content="#2563eb">
+  <!-- iOS PWA -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Test Opo">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+  <style>
+    :root{
+      --bg:#f8fafc; --card:#ffffff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0;
+      --blue:#2563eb; --blue-700:#1d4ed8; --green:#16a34a; --red:#dc2626;
+      --shadow: 0 10px 15px -3px rgba(0,0,0,.07), 0 4px 6px -4px rgba(0,0,0,.06);
+      --radius-2xl:1.25rem; --radius-3xl:1.5rem;
+    }
+    *{ box-sizing:border-box; }
+    html,body{ margin:0; padding:0; background:var(--bg); color:var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; }
+    .safe-px{ padding-left:max(1rem, env(safe-area-inset-left)); padding-right:max(1rem, env(safe-area-inset-right)); }
+    .safe-pt{ padding-top:max(.75rem, env(safe-area-inset-top)); }
+    .container{ max-width:72rem; margin:0 auto; }
+    .card{ background:var(--card); border:1px solid var(--border); border-radius:var(--radius-2xl); box-shadow:var(--shadow); }
+    .row{ display:flex; align-items:center; justify-content:space-between; gap:.75rem; }
+    .grid{ display:grid; gap:.75rem; } @media (min-width:640px){ .grid-3{ grid-template-columns:repeat(3,1fr);} }
+    .pill{ font-size:.825rem; font-weight:700; color:#1d4ed8; background:#dbeafe; padding:.35rem .8rem; border-radius:999px; display:inline-block; }
+    .muted{ color:var(--muted); }
+    .title{ font-weight:800; letter-spacing:-.02em; }
+    .h1{ font-size:clamp(1.5rem,3.5vw,2rem); } .h2{ font-size:clamp(1.25rem,3vw,1.6rem); }
+    .btn{ cursor:pointer; border-radius:1rem; padding:.9rem 1.2rem; border:1px solid var(--border); background:#fff; font-weight:600; }
+    .btn-primary{ background:var(--blue); color:#fff; border-color:transparent; }
+    .btn-primary:hover{ background:var(--blue-700); }
+    .option{ display:flex; align-items:flex-start; gap:.75rem; padding:1rem; border:1px solid var(--border); border-radius:var(--radius-2xl); background:#f8fafcAA; }
+    .option:hover{ background:#f1f5f9; }
+    .option.correct{ border-color:var(--green); background:#ecfdf5; }
+    .option.wrong{ border-color:var(--red); background:#fef2f2; }
+    input[type="radio"]{ transform:scale(1.3); margin-top:.2rem; }
+    .timebar{ width:100%; height:.8rem; background:#e2e8f0; border-radius:999px; overflow:hidden; }
+    .timebar > .bar{ height:100%; width:100%; background:var(--blue); border-radius:999px; }
+    .num{ font-variant-numeric: tabular-nums; font-weight:800; }
+    .toast-backdrop{ position:fixed; inset:0; background:rgba(0,0,0,.4); display:grid; place-items:center; z-index:50; }
+    .hidden{ display:none !important; }
+    .toast{ background:#fff; border-radius:var(--radius-3xl); padding:2rem; text-align:center; max-width:40rem; margin:0 1rem; box-shadow:var(--shadow); }
+  </style>
+</head>
+<body>
+  <header class="safe-pt safe-px" style="position:sticky; top:0; z-index:40; backdrop-filter:blur(8px); background:rgba(255,255,255,.92); border-bottom:1px solid var(--border);">
+    <div class="container row" style="padding:1rem;">
+      <h1 class="title h1">Práctica tipo test</h1>
+      <span class="pill">60s/preg</span>
+    </div>
+  </header>
+
+  <main class="container safe-px" style="padding-bottom:5rem; padding-top:1rem;">
+    <section class="grid grid-3" style="margin-bottom:1rem;">
+      <div class="card" style="padding:1rem;">
+        <div class="muted" style="font-size:1.05rem;">Tiempo</div>
+        <div class="row">
+          <div id="timeLeft" class="num" style="font-size:clamp(2rem,8vw,3rem);">60</div>
+          <div class="muted" style="margin-bottom:.3rem;">seg</div>
+        </div>
+        <div class="timebar" style="margin-top:.75rem;"><div id="timeBar" class="bar"></div></div>
+      </div>
+
+      <div class="card" style="padding:1rem;">
+        <div class="muted" style="font-size:1.05rem;">Marcador</div>
+        <div style="font-weight:700; font-size:1.4rem; margin-top:.25rem;">
+          ✅ <span id="correctCount">0</span> <span class="muted">•</span> ❌ <span id="wrongCount">0</span>
+        </div>
+        <div class="muted" style="margin-top:.25rem;">Racha: <span id="streak">0</span></div>
+      </div>
+
+      <div class="card" style="padding:1rem;">
+        <div class="muted" style="font-size:1.05rem;">Puntuación total</div>
+        <div id="totalScore" class="num" style="font-size:clamp(1.75rem,6vw,2.5rem);">0</div>
+      </div>
+    </section>
+
+    <section class="card" style="padding:1.25rem;">
+      <div class="row" style="margin-bottom:.75rem;">
+        <span class="pill">Pregunta <span id="qNumber">1</span>/<span id="qTotal">8</span></span>
+        <button id="btnNew" class="btn hidden">Nueva pregunta</button>
+      </div>
+
+      <h2 id="questionText" class="h2 title" style="font-weight:700;"></h2>
+      <form id="options" style="margin-top:1rem;"></form>
+
+      <div class="row" style="gap:.75rem; margin-top:1rem;">
+        <button id="btnSubmit" class="btn btn-primary" style="flex:1;">Enviar respuesta</button>
+        <button id="btnReset" class="btn" style="flex:1;">Reiniciar marcador</button>
+      </div>
+
+      <div id="feedback" style="margin-top:1rem; font-weight:700; min-height:1.5rem;" aria-live="polite"></div>
+    </section>
+
+    <details class="card" style="padding:1rem; margin-top:1.25rem;">
+      <summary class="title" style="font-size:1.1rem; cursor:pointer;">Cómo ejecutar / instalar</summary>
+      <ol style="margin-top:.75rem; padding-left:1.25rem;">
+        <li>Si entras con Internet, se instalará el <b>Service Worker</b> y luego podrás usarla sin conexión.</li>
+        <li>En iOS (Safari): <b>Compartir → Añadir a pantalla de inicio</b>.</li>
+        <li>En Android (Chrome/Firefox): aparecerá <b>“Instalar app”</b> o usa el menú ⋮ <b>Añadir a pantalla de inicio</b>.</li>
+      </ol>
+    </details>
+  </main>
+
+  <div id="streakToast" class="toast-backdrop hidden">
+    <div class="toast">
+      <div id="streakMessage" class="title" style="font-size:clamp(1.8rem,6.5vw,3rem);">¡Estás que te sales, Alba!</div>
+      <div class="muted" style="margin-top:.5rem;">Sigue así — la racha continúa 🔥</div>
+    </div>
+  </div>
+
+  <script>
+    // Registro del Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(console.error);
+      });
+    }
+
+    // Banco de preguntas (art. 282 bis correcta = C índice 2)
+    const QUESTIONS = [
+      { q: "¿Qué se llevará siempre a cabo con el respeto debido a la dignidad y a los derechos fundamentales, especialmente las que se practiquen directamente sobre las personas?",
+        options: ["Los medios coercitivos previstos en el Capítulo VIII del Título II del RP.","Las medidas de seguridad previstas en el Capítulo VIII del Título II del RP.","Las medidas de seguridad previstas en el Capítulo VII del Título III del RP.","Los medios coercitivos previstos en el Capítulo VII del Título III del RP."], correct: 1 },
+      { q: "Según el Tratado de la Unión Europea, ¿quién elegirá al candidato al cargo de Presidente de la Comisión Europea?",
+        options: ["El Parlamento Europeo, por mayoría de los miembros que lo componen.","El Consejo Europeo, por mayoría de los miembros que lo componen.","El Parlamento Europeo, por mayoría cualificada.","El Consejo Europeo, por mayoría cualificada."], correct: 0 },
+      { q: "Señale la respuesta correcta:",
+        options: ["La Administración, salvo precepto en contrario, podrá conceder de oficio o a petición de los interesados, una ampliación de los plazos establecidos, que no exceda de la mitad de los mismos, si las circunstancias lo aconsejan y con ello no se perjudican derechos de tercero.","El órgano competente para resolver el procedimiento, salvo precepto en contrario, podrá conceder de oficio o a petición de los interesados, una ampliación de los plazos establecidos, que no exceda de la mitad de los mismos, si las circunstancias lo aconsejan y con ello no se perjudican derechos de tercero.","El órgano competente para resolver el procedimiento, salvo precepto en contrario, podrá conceder de oficio o a petición de los interesados, una ampliación de los plazos establecidos, que no exceda de dos tercios de los mismos, si las circunstancias lo aconsejan y con ello no se perjudican derechos de tercero.","El órgano competente para iniciar el procedimiento, salvo precepto en contrario, podrá conceder de oficio o a petición de los interesados, una ampliación de los plazos establecidos, que no exceda de dos tercios de los mismos, si las circunstancias lo aconsejan y con ello no se perjudican derechos de tercero."], correct: 0 },
+      { q: "Conforme al artículo 45 del Estatuto de los Trabajadores, ¿cuál de las siguientes no es causa de suspensión del contrato de trabajo?",
+        options: ["El ejercicio del derecho de huelga.","La excedencia voluntaria.","El ejercicio de cargo público representativo.","La incapacidad temporal del trabajador."], correct: 1 },
+      { q: "En el caso de la tramitación anticipada de expedientes de contratación a que se refiere el artículo 117.2 de la Ley de Contratos del Sector Público:",
+        options: ["El gasto solo se puede imputar a un ejercicio.","La ejecución debe iniciarse en ejercicios posteriores.","La ejecución se debe iniciar en el propio ejercicio.","No tienen que cumplir los límites y anualidades o importes autorizados a que se refieren los apartados 2 a 5 del artículo 47 de la Ley General Presupuestaria."], correct: 1 },
+      { q: "Definición de delincuencia organizada del Art. 282 bis del Código Penal:",
+        options: ["La asociación de dos o más personas.","La asociación de tres personas.","La asociación de al menos dos personas.","La asociación de tres o más personas."], correct: 2 },
+      { q: "En los módulos o centros cerrados, los internos disfrutarán, como mínimo, de:",
+        options: ["Tres horas diarias de vida en común.","Cuatro horas diarias de vida en común.","Tres horas diarias de patio.","Cuatro horas diarias de patio."], correct: 3 },
+      { q: "El artículo 19 de la Ley 53/1984, de 26 de diciembre, de Incompatibilidades del personal al servicio de las Administraciones Públicas, recoge las actividades que quedan exceptuadas del régimen de incompatibilidades establecido en dicha ley, entre las que se encuentra:",
+        options: ["La participación del personal docente en exámenes, pruebas o evaluaciones distintas de las que habitualmente les correspondan en la forma reglamentariamente establecida.","El ejercicio del cargo de Presidente, Vocal o miembro de Juntas rectoras de Mutualidades o Patronatos de funcionarios, siempre que sea retribuido.","La pertenencia a Consejos de Administración u órganos rectores de empresas, siempre que la actividad de las mismas esté directamente relacionada con las que gestione el departamento en el que preste sus servicios el afectado.","La participación superior al 10 por 100 en el capital de empresas concesionarias o contratistas de obras."], correct: 0 }
+    ];
+
+    const FUNNY = [
+      "¡Estás que te sales, Alba! (no como Charlie Pe 😉)",
+      "Alba, ¡te has ganao un bubble tea en Usera! 🧋",
+      "¡Vaya racha llevas! Ni el chico de Catadau acierta tantas 😎",
+      "Madre mía, no paras de acertar. Anita lo fliparía 🤯"
+    ];
+
+    let qIndexShown = -1, timer = null, remaining = 60;
+    let totalScore = 0, correct = 0, wrong = 0, streak = 0;
+    const NEXT_DELAY_MS = 3000, STREAK_TOAST_MS = 5000;
+
+    const $ = (id)=>document.getElementById(id);
+    const qNumber = $("qNumber"), qTotal = $("qTotal"), questionEl = $("questionText"), optionsEl = $("options");
+    const submitBtn = $("btnSubmit"), resetBtn = $("btnReset"), newBtn = $("btnNew"), feedback = $("feedback");
+    const timeLeftEl = $("timeLeft"), timeBar = $("timeBar"), totalEl = $("totalScore"), correctEl = $("correctCount");
+    const wrongEl = $("wrongCount"), streakEl = $("streak");
+    const toast = $("streakToast"), toastMsg = $("streakMessage");
+
+    qTotal.textContent = QUESTIONS.length;
+    const currentPoints = () => Math.max(0, Math.round(1000 * (remaining / 60)));
+
+    function renderQuestion(qi){
+      const q = QUESTIONS[qi];
+      qNumber.textContent = qi + 1;
+      questionEl.textContent = q.q;
+
+      optionsEl.innerHTML = "";
+      q.options.forEach((text, idx) => {
+        const id = `opt-${idx}`;
+        const label = document.createElement("label");
+        label.className = "option";
+        label.setAttribute("for", id);
+
+        const radio = document.createElement("input");
+        radio.type = "radio"; radio.name = "answer"; radio.value = idx; radio.id = id;
+
+        const span = document.createElement("span");
+        span.textContent = text; span.style.lineHeight = "1.35";
+
+        label.appendChild(radio); label.appendChild(span);
+        optionsEl.appendChild(label);
+      });
+
+      feedback.textContent = "";
+      submitBtn.disabled = false;
+      optionsEl.style.opacity = "1"; optionsEl.style.pointerEvents = "auto";
+
+      stopTimer(); remaining = 60; timeLeftEl.textContent = remaining; timeBar.style.width = "100%"; startTimer();
+    }
+
+    function startTimer(){
+      timer = setInterval(() => {
+        remaining = Math.max(0, remaining - 1);
+        timeLeftEl.textContent = remaining;
+        timeBar.style.width = (remaining / 60) * 100 + "%";
+        if(remaining === 0) handleAnswer(null, true);
+      }, 1000);
+    }
+    function stopTimer(){ if(timer) clearInterval(timer); timer = null; }
+
+    function pickRandomIndex(){ let i; do { i = Math.floor(Math.random()*QUESTIONS.length);} while (i===qIndexShown); return i; }
+    function nextQuestion(){ qIndexShown = pickRandomIndex(); renderQuestion(qIndexShown); }
+
+    function handleAnswer(userIndex, timedOut=false){
+      stopTimer(); submitBtn.disabled = true; optionsEl.style.opacity=".6"; optionsEl.style.pointerEvents="none";
+
+      const q = QUESTIONS[qIndexShown]; const isCorrect = userIndex === q.correct;
+      const labels = optionsEl.querySelectorAll(".option");
+      labels.forEach((lab,i)=>{ lab.classList.remove("correct","wrong"); if(i===q.correct) lab.classList.add("correct"); if(userIndex!==null && i===userIndex && !isCorrect) lab.classList.add("wrong"); });
+
+      if(timedOut){ feedback.innerHTML = "⏰ <b>¡Tiempo agotado!</b> Era: " + letra(q.correct); wrong++; streak=0; }
+      else if(isCorrect){ const pts=currentPoints(); totalScore+=pts; correct++; streak++; feedback.innerHTML = "✅ <b>¡Correcto!</b> +" + pts + " pts"; }
+      else { wrong++; streak=0; feedback.innerHTML = "❌ <b>Incorrecto.</b> La correcta era: " + letra(q.correct); }
+
+      totalEl.textContent = totalScore; correctEl.textContent = correct; wrongEl.textContent = wrong; streakEl.textContent = streak;
+
+      if(streak===4){ toastMsg.textContent = FUNNY[Math.floor(Math.random()*FUNNY.length)]; toast.classList.remove("hidden"); setTimeout(()=>toast.classList.add("hidden"), STREAK_TOAST_MS); }
+
+      setTimeout(()=>{ feedback.textContent=""; nextQuestion(); }, NEXT_DELAY_MS);
+    }
+
+    const letra = (idx)=>["A","B","C","D"][idx]||"";
+
+    document.getElementById("btnSubmit").addEventListener("click", (e)=>{
+      e.preventDefault();
+      const checked = optionsEl.querySelector("input[name='answer']:checked");
+      if(!checked){ feedback.innerHTML = "👆 Toca una opción antes de enviar."; return; }
+      handleAnswer(Number(checked.value), false);
+    });
+    document.getElementById("btnReset").addEventListener("click", ()=>{
+      stopTimer(); totalScore=0; correct=0; wrong=0; streak=0;
+      totalEl.textContent="0"; correctEl.textContent="0"; wrongEl.textContent="0"; streakEl.textContent="0"; nextQuestion();
+    });
+    document.getElementById("btnNew").addEventListener("click", nextQuestion);
+
+    nextQuestion();
+  </script>
+</body>
+</html>
